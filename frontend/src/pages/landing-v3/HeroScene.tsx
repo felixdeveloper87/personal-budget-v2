@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Bus, ShoppingBasket, UtensilsCrossed, type LucideIcon } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { DEMO_MONTHS } from './landingV3.config'
+import { smoothPath } from './smoothPath'
 
 /*
  * Hero scene — an "exploded view" of the product: three glass panels (cash
@@ -26,16 +27,7 @@ const POINTS = series.map((value, i) => ({
   y: PLOT.h - 6 - (value / PLOT.max) * (PLOT.h - 18),
 }))
 
-/** Catmull-Rom through every point, as cubic Béziers: a smooth curve that still hits each value. */
-const LINE = POINTS.reduce((d, p, i) => {
-  if (i === 0) return `M${p.x},${p.y.toFixed(1)}`
-  const p0 = POINTS[i - 2] ?? POINTS[i - 1]
-  const p1 = POINTS[i - 1]
-  const p3 = POINTS[i + 1] ?? p
-  const c1 = { x: p1.x + (p.x - p0.x) / 6, y: p1.y + (p.y - p0.y) / 6 }
-  const c2 = { x: p.x - (p3.x - p1.x) / 6, y: p.y - (p3.y - p1.y) / 6 }
-  return `${d} C${c1.x.toFixed(1)},${c1.y.toFixed(1)} ${c2.x.toFixed(1)},${c2.y.toFixed(1)} ${p.x},${p.y.toFixed(1)}`
-}, '')
+const LINE = smoothPath(POINTS)
 const AREA = `${LINE} L${PLOT.w},${PLOT.h} L0,${PLOT.h} Z`
 
 interface Budget { category: string, icon: LucideIcon, spent: number, limit: number, tone: string }

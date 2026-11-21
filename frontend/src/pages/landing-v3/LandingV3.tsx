@@ -21,6 +21,45 @@ interface LandingV3Props {
 
 const landingStyle = { ...paletteCssVariables(LIGHT_PALETTE), colorScheme: 'light' } as CSSProperties
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
+
+/*
+ * Money-flow (Sankey) geometry for the monthly overview, in viewBox units.
+ * The SVG stretches horizontally (preserveAspectRatio="none") but keeps its
+ * height, so vertical units are CSS px and the HTML labels can line up by %.
+ */
+const SANKEY = { w: 560, h: 250, top: 6, flow: 196, gap: 9, nodeW: 8, nodeX: 326, labelGap: 30 }
+const FLOW_COLORS: Record<string, string> = {
+  leftOver: '#7fd3a0', Rent: '#c99cf5', Groceries: '#f2b48a', Utilities: '#8fb8f0', Transport: '#f0d68a', Other: '#b8aec4',
+}
+
+function moneyFlow(month: (typeof DEMO_MONTHS)[number]) {
+  const spent = Object.entries(month.spending) as [string, number][]
+  const other = month.expenses - spent.reduce((sum, [, amount]) => sum + amount, 0)
+  const items = [['leftOver', month.income - month.expenses] as [string, number], ...spent, ['Other', other] as [string, number]]
+  const { top, flow, gap, nodeW, nodeX, h, labelGap } = SANKEY
+  const scale = flow / month.income
+  const span = flow + gap * (items.length - 1)
+  const sourceTop = top + (span - flow) / 2
+  const mid = (nodeW + nodeX) / 2
+  let left = sourceTop
+  let right = top
+  const result = items.map(([key, amount]) => {
+    const size = amount * scale
+    const [l0, r0] = [left, right]
+    left += size
+    right += size + gap
+    return {
+      key, amount, color: FLOW_COLORS[key] ?? FLOW_COLORS.Other, labelY: r0 + size / 2,
+      band: `M${nodeW},${l0} C${mid},${l0} ${mid},${r0} ${nodeX},${r0} L${nodeX},${r0 + size} C${mid},${r0 + size} ${mid},${l0 + size} ${nodeW},${l0 + size} Z`,
+      node: `M${nodeX},${r0} h${nodeW} v${size} h${-nodeW} Z`,
+    }
+  })
+  // Keep labels at least labelGap apart, then pull the column back inside the plot.
+  result.forEach((item, i) => { if (i) item.labelY = Math.max(item.labelY, result[i - 1].labelY + labelGap) })
+  const overflow = result[result.length - 1].labelY - (h - 12)
+  if (overflow > 0) result.forEach(item => { item.labelY -= overflow })
+  return Object.assign(result, { source: `M0,${sourceTop} h${nodeW} v${flow} h${-nodeW} Z` })
+}
 const sections = [
   { id: 'overview', labelKey: 'landing.nav.overview' },
   { id: 'planning', labelKey: 'landing.product.planning' },
@@ -172,15 +211,15 @@ function Hero({ onRequestAccess }: Pick<LandingV3Props, 'onRequestAccess'>) {
 }
 
 function MonthlyOverview() {
-  const { t, formatCurrency, formatDate } = useI18n()
+  const { t, formatCurrency, formatDate, categoryLabel } = useI18n()
   const [index, setIndex] = useState(DEMO_MONTHS.length - 1)
   const month = DEMO_MONTHS[index]
   const balance = month.income - month.expenses
   const period = formatDate(month.start, { month: 'long', year: 'numeric' })
-  const series = [...month.balances, balance]
-  const chartX = (i: number) => 4 + (i / (series.length - 1)) * 552
-  const chartY = (value: number) => 103 - (value / 3000) * 97
-  const line = series.map((value, i) => `${i === 0 ? 'M' : 'L'}${chartX(i)},${chartY(value)}`).join(' ')
+  const flow = moneyFlow(month)
+  // Highlighted band while the pointer is over it or its label.
+  const [hot, setHot] = useState<number | null>(null)
+  const tone = (i: number) => hot === null ? '' : hot === i ? ' is-hot' : ' is-dim'
 
   return (
     <section className="lp-overview" id="overview" aria-labelledby="lp-overview-title">
@@ -208,18 +247,39 @@ function MonthlyOverview() {
             <span>{t('landing.snapshot.monthBalance')}</span>
             <strong>{formatCurrency(balance)}</strong>
           </div>
-          <div className="lp-plot" aria-hidden="true">
-            <svg key={month.start} viewBox="0 0 560 106" preserveAspectRatio="none">
-              <defs><linearGradient id="lp-chart-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#d1a0fe" stopOpacity=".31" />
-                <stop offset="100%" stopColor="#d1a0fe" stopOpacity="0" />
-              </linearGradient></defs>
-              <path d={`${line} L556,106 L4,106 Z`} fill="url(#lp-chart-fill)" />
-              <path className="lp-plot-line" d={line} fill="none" vectorEffect="non-scaling-stroke" pathLength="1" />
-              <circle cx={556} cy={chartY(balance)} r="3.2" fill="#f4e4ff" />
+
+          {/* Where the month's income went: one band per category, plus what was left over. */}
+          <div className="lp-sankey" onPointerLeave={() => setHot(null)}>
+            <span className="lp-sankey-source" aria-hidden="true">{t('landing.snapshot.income')}</span>
+            <svg viewBox={`0 0 ${SANKEY.w} ${SANKEY.h}`} preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                {flow.map(item => (
+                  <linearGradient key={item.key} id={`lp-band-${item.key}`} x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#e9d5ff" stopOpacity=".2" />
+                    <stop offset="100%" stopColor={item.color} stopOpacity=".7" />
+                  </linearGradient>
+                ))}
+              </defs>
+              <path className="lp-sankey-income" d={flow.source} />
+              {flow.map((item, i) => (
+                <path key={item.key} className={`lp-sankey-band${tone(i)}`} d={item.band}
+                  fill={`url(#lp-band-${item.key})`} onPointerEnter={() => setHot(i)} />
+              ))}
+              {flow.map((item, i) => (
+                <path key={item.key} className={`lp-sankey-node${tone(i)}`} d={item.node} fill={item.color} />
+              ))}
             </svg>
-            <div className="lp-axis"><span>01</span><span>15</span><span>{month.days}</span></div>
+            <ul className="lp-sankey-labels">
+              {flow.map((item, i) => (
+                <li key={item.key} className={tone(i).trim()} onPointerEnter={() => setHot(i)}
+                  style={{ '--y': `${(item.labelY / SANKEY.h) * 100}%`, '--tone': item.color, '--i': i } as CSSProperties}>
+                  <span>{item.key === 'leftOver' ? t('landing.overview.leftOver') : categoryLabel(item.key)}</span>
+                  <strong>{formatCurrency(item.amount, { maximumFractionDigits: 0 })}</strong>
+                </li>
+              ))}
+            </ul>
           </div>
+
           <dl className="lp-totals">
             <div><dt><ArrowDownLeft size={15} aria-hidden />{t('landing.snapshot.income')}</dt><dd>{formatCurrency(month.income)}</dd></div>
             <div><dt><ArrowUpRight size={15} aria-hidden />{t('landing.snapshot.expenses')}</dt><dd>{formatCurrency(month.expenses)}</dd></div>
