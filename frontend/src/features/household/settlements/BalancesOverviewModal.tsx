@@ -20,23 +20,27 @@ export function BalancesOverviewModal({
   isOpen,
   onClose,
   household,
+  recipientId,
   onChanged,
 }: {
   isOpen: boolean
   onClose: () => void
+  recipientId: number | null
   household: HouseholdDashboard
   onChanged: (page: HouseholdPageState) => void
 }) {
   const { formatCurrency, t } = useI18n()
-  const outstandingTotal = household.debts.reduce(
+  const balances = recipientId === null ? household.debts : household.debts.filter(debt =>
+    debt.fromMemberId === household.currentMemberId && debt.toMemberId === recipientId)
+  const outstandingTotal = balances.reduce(
     (total, debt) => total + debt.amount,
     0,
   )
-  const hasOpenBalances = household.debts.length > 0
+  const hasOpenBalances = balances.length > 0
   const involvesYou = (debt: HouseholdDebt) =>
     debt.fromMemberId === household.currentMemberId || debt.toMemberId === household.currentMemberId
   // Your own balances first: they are the ones you can act on.
-  const debts = [...household.debts].sort((a, b) => Number(involvesYou(b)) - Number(involvesYou(a)))
+  const debts = [...balances].sort((a, b) => Number(involvesYou(b)) - Number(involvesYou(a)))
 
   return (
     <PremiumModal
@@ -51,7 +55,7 @@ export function BalancesOverviewModal({
       }}
       header={
         <NuModalHeader
-          title={t('household.balances.title')}
+          title={t(recipientId === null ? 'household.balances.title' : 'household.balances.register')}
           caption={hasOpenBalances
             ? t('household.balances.open', { amount: formatCurrency(outstandingTotal) })
             : t('household.balances.allSettled')}
@@ -100,7 +104,7 @@ export function BalancesOverviewModal({
                             ? t('household.balances.owesYou', { name: debt.fromMemberName })
                             : t('household.balances.memberOwes', { from: debt.fromMemberName, to: debt.toMemberName })}
                       </Text>
-                      <Text mt={0.5} color="var(--pb-ink-soft)" fontSize="xs" noOfLines={1}>
+                      <Text mt={0.5} color="var(--pb-ink-soft)" fontSize="xs">
                         {youPay
                           ? t('household.balances.payHint')
                           : youReceive

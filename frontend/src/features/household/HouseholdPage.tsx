@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, VStack, useDisclosure } from '@chakra-ui/react'
+import { Box, Grid, VStack, useDisclosure } from '@chakra-ui/react'
 import { markHouseholdNotificationsRead, updateHouseholdCleaningDuty, uploadHouseholdExpenseAttachments, uploadHouseholdSettlementAttachments } from '../../api'
 import { useI18n } from '../../i18n'
 import type { HouseholdExpense } from '../../types'
@@ -44,6 +44,7 @@ export default function HouseholdPage() {
   const membersModal = useDisclosure()
   const attachmentsModal = useDisclosure()
   const cleaningRotationModal = useDisclosure()
+  const [recipientId, setRecipientId] = useState<number | null>(null)
   const balancesOverviewModal = useDisclosure()
   const membersOverviewModal = useDisclosure()
   const recentExpensesModal = useDisclosure()
@@ -163,64 +164,70 @@ export default function HouseholdPage() {
         onManage={membersModal.onOpen}
         onMembersOverview={membersOverviewModal.onOpen}
         onNotifications={notificationsModal.onOpen}
-        onViewBalances={balancesOverviewModal.onOpen}
         onOpenCleaning={scrollToCleaning}
       />
 
       {/* White sheet with rounded top tucked over the purple header. */}
       <Box {...NU_SHEET_WRAP}>
-      <VStack
-        className="nu-dashboard" pb={NU_SHEET_PB}
-        align="stretch"
-        spacing={{ base: 4, md: 6 }}
-        bg="var(--nu-page)"
-        borderTopRadius="24px"
-        borderBottomRadius={{ base: 0, md: '24px' }}
-        px={{ base: 3, md: 6 }}
-        py={{ base: 5, md: 6 }}
-        boxShadow={{ base: 'none', md: '0 1px 2px rgba(31,31,36,0.04), 0 18px 48px -24px rgba(31,31,36,0.18)' }}
-      >
-        <PersonalBalances
-          household={household}
-          onViewBalances={balancesOverviewModal.onOpen}
-        />
-
-        <Box id="household-cleaning" scrollMarginTop="90px">
-          <CleaningRotationCard
-            rotation={household.cleaningRotation}
-            members={household.members}
-            currentMemberId={household.currentMemberId}
-            busyDutyKey={
-              busyAction?.startsWith('cleaning-duty:')
-                ? busyAction.slice('cleaning-duty:'.length)
-                : null
-            }
-            onManage={cleaningRotationModal.onOpen}
-            onToggleDuty={(assignmentId, dutyKey, completed) => void applyAction(
-              `cleaning-duty:${dutyKey}`,
-              () => updateHouseholdCleaningDuty(
-                household.id,
-                assignmentId,
-                dutyKey,
-                completed,
-              ),
-            )}
+        <VStack
+          className="nu-dashboard" pb={NU_SHEET_PB}
+          align="stretch"
+          spacing={{ base: 6, md: 8 }}
+          bg="var(--nu-page)"
+          borderTopRadius="24px"
+          borderBottomRadius={{ base: 0, md: '24px' }}
+          px={{ base: 4, md: 6 }}
+          pt={{ base: 5, md: 6 }}
+          boxShadow={{ base: 'none', md: '0 1px 2px rgba(31,31,36,0.04), 0 18px 48px -24px rgba(31,31,36,0.18)' }}
+        >
+          <PersonalBalances
+            household={household}
+            onViewBalances={() => {
+              setRecipientId(null)
+              balancesOverviewModal.onOpen()
+            }}
+            onRecord={(id) => {
+              setRecipientId(id)
+              balancesOverviewModal.onOpen()
+            }}
           />
-        </Box>
 
+          <Grid gap={{ base: 6, md: 5 }} templateColumns={{ base: 'minmax(0,1fr)', md: 'repeat(2,minmax(0,1fr))' }}>
+            <HouseholdOverview
+              household={household}
+              onOpenAttachments={(id) => openAttachments({ kind: 'expense', id, viewOnly: true })}
+              onViewExpenses={recentExpensesModal.onOpen}
+            />
+            <HouseholdPayments
+              household={household}
+              onOpenAttachments={(id) => openAttachments({ kind: 'settlement', id, viewOnly: true })}
+              onViewPayments={paymentsOverviewModal.onOpen}
+            />
+          </Grid>
 
-        <HouseholdOverview
-          household={household}
-          onOpenAttachments={(id) => openAttachments({ kind: 'expense', id, viewOnly: true })}
-          onViewExpenses={recentExpensesModal.onOpen}
-        />
-
-        <HouseholdPayments
-          household={household}
-          onViewPayments={paymentsOverviewModal.onOpen}
-        />
-
-      </VStack>
+          <Box id="household-cleaning" scrollMarginTop="90px">
+            <CleaningRotationCard
+              rotation={household.cleaningRotation}
+              members={household.members}
+              currentMemberId={household.currentMemberId}
+              busyDutyKey={
+                busyAction?.startsWith('cleaning-duty:')
+                  ? busyAction.slice('cleaning-duty:'.length)
+                  : null
+              }
+              onManage={cleaningRotationModal.onOpen}
+              onToggleDuty={(assignmentId, dutyKey, completed) => void applyAction(
+                `cleaning-duty:${dutyKey}`,
+                () => updateHouseholdCleaningDuty(
+                  household.id,
+                  assignmentId,
+                  dutyKey,
+                  completed,
+                ),
+              )}
+            />
+          </Box>
+        </VStack>
       </Box>
 
       <ExpenseModal
@@ -245,7 +252,11 @@ export default function HouseholdPage() {
         isOpen={balancesOverviewModal.isOpen}
         onClose={balancesOverviewModal.onClose}
         household={household}
-        onChanged={setPage}
+        recipientId={recipientId}
+        onChanged={(next) => {
+          setPage(next)
+          if (recipientId !== null) balancesOverviewModal.onClose()
+        }}
       />
       <RecentExpensesModal
         isOpen={recentExpensesModal.isOpen}
@@ -296,7 +307,7 @@ export default function HouseholdPage() {
         onClose={attachmentsModal.onClose}
         householdId={household.id}
         title={attachmentTitle}
-        viewOnly={attachmentTarget?.kind === 'expense' && attachmentTarget.viewOnly}
+        viewOnly={attachmentTarget?.viewOnly}
         attachments={selectedAttachments}
         canAttach={canAttach}
         onUpload={uploadTargetAttachments}

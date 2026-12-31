@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Box, Button, Flex, HStack, Icon, IconButton, Text } from '@chakra-ui/react'
-import { ArrowsLeftRight } from '@phosphor-icons/react'
-import { Bell, Broom, Calendar, ChevronLeft, ChevronRight, Gear, Plus, TrendingDown, TrendingUp, Users } from '../../components/ui/icons'
+import { Box, Button, Flex, Grid, HStack, Icon, IconButton, Text } from '@chakra-ui/react'
+import { ArrowDownLeft, ArrowUpRight } from '@phosphor-icons/react'
+import { Bell, Broom, ChevronLeft, ChevronRight, Gear, Plus, TrendingDown, TrendingUp, Users } from '../../components/ui/icons'
 import type { HouseholdDashboard } from '../../types'
 import { useI18n } from '../../i18n'
-import NuHero, { NuHeroGlow, NuHeroShortcut } from '../dashboard/components/NuHero'
+import NuHero, { NuHeroGlow } from '../dashboard/components/NuHero'
 
 interface HouseholdHeaderProps {
   household: HouseholdDashboard
@@ -12,13 +12,92 @@ interface HouseholdHeaderProps {
   onManage: () => void
   onMembersOverview: () => void
   onNotifications: () => void
-  onViewBalances: () => void
   onOpenCleaning: () => void
 }
 
 const monthKey = (date: Date) => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0')
 
-export default function HouseholdHeader({ household, onAddExpense, onManage, onMembersOverview, onNotifications, onViewBalances, onOpenCleaning }: HouseholdHeaderProps) {
+export default function HouseholdHeader({ household, onAddExpense, onManage, onMembersOverview, onNotifications, onOpenCleaning }: HouseholdHeaderProps) {
+  const { formatNumber, t } = useI18n()
+  const outgoing = household.debts.reduce((sum, debt) =>
+    sum + (debt.fromMemberId === household.currentMemberId ? Math.round(debt.amount * 100) : 0), 0) / 100
+  const incoming = household.debts.reduce((sum, debt) =>
+    sum + (debt.toMemberId === household.currentMemberId ? Math.round(debt.amount * 100) : 0), 0) / 100
+  const memberLabel = t(household.members.length === 1 ? 'household.header.activeMembers.one' : 'household.header.activeMembers.other', { count: formatNumber(household.members.length) })
+  const unread = household.unreadNotificationCount
+  const glass = {
+    h: '40px', minW: '40px', borderRadius: 'full', color: 'white',
+    bg: 'whiteAlpha.200', _hover: { bg: 'whiteAlpha.300' },
+  }
+  return (
+    <NuHero
+      compact
+      decoration={<><NuHeroGlow /><HouseLineArt subtle /></>}
+      title={(
+        <Text as="h1" title={household.name} noOfLines={1} fontSize={{ base: 'xl', md: '2xl' }} fontWeight={700} letterSpacing="-0.02em">
+          {household.name}
+        </Text>
+      )}
+      action={(
+        <HStack spacing={2}>
+          <Button {...glass} px={3} fontSize="sm" aria-label={memberLabel} title={memberLabel}
+            leftIcon={<Icon as={Users} boxSize={4} />} onClick={onMembersOverview}>
+            {formatNumber(household.members.length)}
+          </Button>
+          <Box position="relative">
+            <IconButton {...glass} aria-label={unread ? t('household.header.unread', { count: formatNumber(unread) }) : t('household.header.shortcut.alerts')}
+              title={t('household.header.shortcut.alerts')} icon={<Icon as={Bell} boxSize={5} />} onClick={onNotifications} />
+            {unread > 0 && (
+              <Text position="absolute" top="-4px" right="-4px" bg="#c53232" border="1px solid white"
+                borderRadius="full" minW="18px" px={1} fontSize="10px" textAlign="center" fontWeight={700} pointerEvents="none">
+                {unread > 99 ? '99+' : formatNumber(unread)}
+              </Text>
+            )}
+          </Box>
+          {household.currentMemberRole === 'OWNER' && (
+            <IconButton {...glass} aria-label={t('household.header.manageAria', { name: household.name })}
+              title={t('household.header.shortcut.settings')} icon={<Icon as={Gear} boxSize={5} />} onClick={onManage} />
+          )}
+        </HStack>
+      )}
+    >
+      <Grid mt={{ base: 4, md: 6 }} mb={1} gap={{ base: 4, md: 6 }}
+        templateColumns={{ base: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(275px, 34%)' }}
+        templateAreas={{ base: '"balances" "month" "actions"', md: '"balances month" "actions month"' }}>
+        <Grid gridArea="balances" templateColumns="repeat(2, minmax(0, 1fr))" maxW="620px">
+          {[
+            { value: outgoing, label: t('household.header.outgoing'), icon: ArrowUpRight, color: '#ffd1c5' },
+            { value: incoming, label: t('household.header.incoming'), icon: ArrowDownLeft, color: '#a7f8d5' },
+          ].map(({ value, label, icon, color }, index) => (
+            <Box key={label} minW={0} borderLeft={index ? '1px solid rgba(255,255,255,.28)' : undefined}
+              pl={index ? { base: 4, md: 6 } : 0} pr={index ? 0 : 2}>
+              <Flex align="center" gap={1.5} fontSize="sm" fontWeight={600}>
+                <Icon as={icon} weight="bold" color={color} boxSize={4} />
+                {label}
+              </Flex>
+              <Text mt={1} lineHeight="1.2" fontWeight={750} letterSpacing="-.035em" overflowWrap="anywhere"
+                fontSize={value >= 10000 ? { base: 'lg', lg: '3xl' } : { base: 'clamp(20px, 6.5vw, 28px)', lg: '4xl' }}
+                sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                {formatNumber(value, { style: 'currency', currency: household.currency })}
+              </Text>
+            </Box>
+          ))}
+        </Grid>
+        <MonthSpend household={household} />
+        <Flex gridArea="actions" gap={2.5} wrap="wrap">
+          <Button h="44px" flex={{ base: 1, md: 'none' }} borderRadius="full" bg="white" color="var(--accent-deep)"
+            fontSize="sm" px={{ base: 3, md: 5 }} leftIcon={<Icon as={Plus} weight="bold" />} onClick={onAddExpense}>
+            {t('household.header.addExpense')}
+          </Button>
+          <Button {...glass} h="44px" fontSize="sm" px={{ base: 3, md: 5 }} leftIcon={<Icon as={Broom} />}
+            onClick={onOpenCleaning}>{t('household.header.cleaning')}</Button>
+        </Flex>
+      </Grid>
+    </NuHero>
+  )
+}
+
+function MonthSpend({ household }: { household: HouseholdDashboard }) {
   const { formatDate, formatNumber, t } = useI18n()
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date()
@@ -38,156 +117,50 @@ export default function HouseholdHeader({ household, onAddExpense, onManage, onM
     : (change > 0 ? '+' : change < 0 ? '−' : '')
       + (magnitude > 0 && magnitude < 0.1 ? '<' + formatNumber(0.1) : formatNumber(magnitude, { maximumFractionDigits: 1 })) + '%'
   const money = (value: number) => formatNumber(value, { style: 'currency', currency: household.currency || 'GBP' })
-  const outgoing = household.debts.reduce((sum, debt) =>
-    sum + (debt.fromMemberId === household.currentMemberId ? Math.round(debt.amount * 100) : 0), 0) / 100
-  const incoming = household.debts.reduce((sum, debt) =>
-    sum + (debt.toMemberId === household.currentMemberId ? Math.round(debt.amount * 100) : 0), 0) / 100
-  const memberLabel = t(household.members.length === 1 ? 'household.header.activeMembers.one' : 'household.header.activeMembers.other', { count: formatNumber(household.members.length) })
   const comparisonLabel = change === null
     ? t('household.header.noPreviousSpending')
     : t('household.header.changeAria', { change: changeLabel, month: formatDate(previousMonth, { month: 'long', year: 'numeric' }) })
-
-  // Light-on-purple tones: soft mint = good, soft rose = bad.
-  const good = '#9ff0c8'
-  const bad = '#ffc2b8'
-  const soft = 'rgba(255,255,255,0.8)'
-  const glass = {
-    bg: 'rgba(255,255,255,0.14)',
-    border: '1px solid rgba(255,255,255,0.22)',
-    color: 'white',
-    _hover: { bg: 'rgba(255,255,255,0.24)' },
-  } as const
 
   function navigateMonth(offset: number) {
     const candidate = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + offset, 1)
     if (monthKey(candidate) <= currentMonthKey) setSelectedMonth(candidate)
   }
 
-  const shortcuts: Array<{ key: string; label: string; icon: typeof Plus; onClick: () => void; badge?: number }> = [
-    { key: 'expense', label: t('household.header.shortcut.expense'), icon: Plus, onClick: onAddExpense },
-    { key: 'transfer', label: t('household.header.shortcut.transfer'), icon: ArrowsLeftRight, onClick: onViewBalances },
-    { key: 'tasks', label: t('household.header.shortcut.tasks'), icon: Broom, onClick: onOpenCleaning },
-    { key: 'alerts', label: t('household.header.shortcut.alerts'), icon: Bell, onClick: onNotifications, badge: household.unreadNotificationCount },
-    ...(household.currentMemberRole === 'OWNER'
-      ? [{ key: 'settings', label: t('household.header.shortcut.settings'), icon: Gear, onClick: onManage }]
-      : []),
-  ]
-
+  const step = {
+    minW: '34px', h: '34px', borderRadius: 'full', variant: 'ghost', color: 'white',
+    _hover: { bg: 'whiteAlpha.200' },
+  }
   return (
-    <NuHero
-      decoration={<NuHeroGlow />}
-      title={(
-          <Box minW={0}>
-            <HStack spacing={1.5}>
-              <Text fontSize="sm" color={soft}>{t('household.header.ourHome')}</Text>
-              <Button
-                aria-label={memberLabel}
-                title={memberLabel}
-                onClick={onMembersOverview}
-                leftIcon={<Icon as={Users} boxSize={3} aria-hidden="true" />}
-                minW={0}
-                h="24px"
-                px={2}
-                borderRadius="full"
-                fontSize="xs"
-                {...glass}
-              >
-                {formatNumber(household.members.length)}
-              </Button>
-            </HStack>
-            <Text as="h1" title={household.name} noOfLines={1} fontSize={{ base: 'xl', md: '2xl' }} fontWeight={700} letterSpacing="-0.01em" mt={1}>
-              {household.name}
-            </Text>
-          </Box>
-      )}
-      action={(
-          <HStack spacing={1} p={1} borderRadius="full" flexShrink={0} {...glass} _hover={undefined}>
-            <IconButton aria-label={t('period.previous')} icon={<Icon as={ChevronLeft} boxSize={3.5} />} onClick={() => navigateMonth(-1)} minW="30px" h="30px" borderRadius="full" bg="transparent" color="white" _hover={{ bg: 'rgba(255,255,255,0.18)' }} />
-            <Icon as={Calendar} boxSize={3.5} aria-hidden="true" />
-            <Text aria-live="polite" aria-atomic="true" fontSize="sm" fontWeight={600} textAlign="center" minW="76px" px={1} textTransform="capitalize">
-              {formatDate(selectedMonth, { month: 'short', year: 'numeric' })}
-            </Text>
-            <IconButton aria-label={t('period.next')} icon={<Icon as={ChevronRight} boxSize={3.5} />} onClick={() => navigateMonth(1)} isDisabled={selectedMonthKey >= currentMonthKey} minW="30px" h="30px" borderRadius="full" bg="transparent" color="white" _hover={{ bg: 'rgba(255,255,255,0.18)' }} />
-          </HStack>
-      )}
-    >
-
-        <Box mt={{ base: 4, md: 5 }} maxW={{ md: '720px' }}>
-          <Flex gap={5} wrap="wrap">
-            {[
-              { value: outgoing, label: t('household.header.position.youOwe'), color: bad },
-              { value: incoming, label: t('household.header.position.owed'), color: good },
-            ].filter(item => item.value > 0).map(item => (
-              <Box key={item.label}>
-                <Text fontSize="sm" fontWeight={600} color={item.color}>{item.label}</Text>
-                <Box mt={0.5} role="img" aria-label={money(item.value)}>
-                  <SplitMoney value={item.value} currency={household.currency || 'GBP'} />
-                </Box>
-              </Box>
-            ))}
-            {!incoming && !outgoing && <Text fontWeight={700}>{t('household.header.position.settled')}</Text>}
-          </Flex>
-          <Flex mt={1.5} align="center" gap={1.5} wrap="wrap" fontSize="xs" color={soft} aria-live="polite" aria-atomic="true">
-            <Text>{t('household.header.monthSpending')}</Text>
-            <Text fontWeight={700} color="white" sx={{ fontVariantNumeric: 'tabular-nums' }}>{money(spending)}</Text>
-            <Text aria-hidden="true">·</Text>
-            {change === null ? (
-              <Text>{t('household.header.noPreviousSpending')}</Text>
-            ) : (
-              <HStack spacing={1} aria-label={comparisonLabel} title={comparisonLabel}>
-                {change !== 0 && (
-                  <Icon as={change > 0 ? TrendingUp : TrendingDown} boxSize={3.5} color={change > 0 ? bad : good} aria-hidden="true" />
-                )}
-                <Text fontWeight={700} color={change > 0 ? bad : change < 0 ? good : soft}>{changeLabel}</Text>
-                <Text>{t('household.header.vsPreviousMonth')}</Text>
-              </HStack>
-            )}
-          </Flex>
-        </Box>
-
-        {/* Nubank-style shortcuts */}
-        <HStack mt={{ base: 5, md: 6 }} spacing={{ base: 0, md: 3 }} justify={{ base: 'space-between', md: 'flex-start' }} align="flex-start">
-          {shortcuts.map((shortcut) => (
-            <NuHeroShortcut
-              key={shortcut.key}
-              label={shortcut.label}
-              primary={shortcut.key === 'expense'}
-              onClick={shortcut.onClick}
-              icon={<Icon as={shortcut.icon} boxSize={5} weight="bold" aria-hidden="true" />}
-              badge={shortcut.badge ? (
-                <Flex aria-hidden="true" position="absolute" top="-2px" right="-2px" minW="18px" h="18px" px={1} borderRadius="full" bg="#ff6b57" color="white" align="center" justify="center" fontSize="9px" fontWeight={700}>
-                  {shortcut.badge > 99 ? '99+' : formatNumber(shortcut.badge)}
-                </Flex>
-              ) : undefined}
-            />
-          ))}
+    <Flex gridArea="month" direction="column" justify="center" px={{ base: 3, md: 5 }} py={{ base: 2, md: 3 }}
+      borderRadius="18px" border="1px solid rgba(255,255,255,.22)" bg="blackAlpha.200">
+      <Flex justify="space-between" align="center" wrap="wrap" gap={1}>
+        <Text fontSize="sm" fontWeight={600}>{t('household.header.spentTitle')}</Text>
+        <HStack spacing={0} mr={-2}>
+          <IconButton {...step} aria-label={t('period.previous')} icon={<ChevronLeft />} onClick={() => navigateMonth(-1)} />
+          <Text fontSize="xs" fontWeight={600} _firstLetter={{ textTransform: 'uppercase' }} textAlign="center">
+            {formatDate(selectedMonth, { month: 'short', year: 'numeric' })}
+          </Text>
+          <IconButton {...step} aria-label={t('period.next')} icon={<ChevronRight />} onClick={() => navigateMonth(1)}
+            isDisabled={selectedMonthKey >= currentMonthKey} />
         </HStack>
-    </NuHero>
-  )
-}
-
-/** "£29,67" with the symbol and the pence set smaller, banking-app style. */
-function SplitMoney({ value, currency }: { value: number; currency: string }) {
-  const { locale } = useI18n()
-  const parts = new Intl.NumberFormat(locale, { style: 'currency', currency }).formatToParts(value)
-  const small = { fontSize: { base: '1.1rem', md: '1.5rem' }, fontWeight: 700, opacity: 0.85 } as const
-  return (
-    <Text as="span" display="inline-flex" alignItems="baseline" lineHeight={1} letterSpacing="-0.03em" color="white" aria-hidden="true"
-      sx={{ fontVariantNumeric: 'tabular-nums' }}>
-      {parts.map((part, index) => {
-        if (part.type === 'literal') return null
-        if (part.type === 'currency') return <Text as="span" key={index} {...small} mr="2px">{part.value}</Text>
-        if (part.type === 'decimal' || part.type === 'fraction') return <Text as="span" key={index} {...small}>{part.value}</Text>
-        return <Text as="span" key={index} fontSize={{ base: '2.6rem', md: '3.2rem' }} fontWeight={800}>{part.value}</Text>
-      })}
-    </Text>
+      </Flex>
+      <Flex align={{ base: 'center', md: 'flex-start' }} justify="space-between" direction={{ base: 'row', md: 'column' }}
+        gap={1.5} wrap="wrap" aria-live="polite" aria-atomic="true">
+        <Text fontWeight={700} fontSize={{ base: 'lg', md: '2xl' }} letterSpacing="-.02em">{money(spending)}</Text>
+        <Flex gap={1} align="center" fontSize="xs" color="whiteAlpha.900" aria-label={comparisonLabel} title={comparisonLabel}>
+          {change !== null && change !== 0 && <Icon as={change > 0 ? TrendingUp : TrendingDown} boxSize={4} />}
+          {change === null ? comparisonLabel : changeLabel + ' ' + t('household.header.vsPreviousMonth')}
+        </Flex>
+      </Flex>
+    </Flex>
   )
 }
 
 /** Faint white line drawing of a little street of houses, anchored bottom-right of the purple header. */
-export function HouseLineArt() {
+export function HouseLineArt({ subtle = false }: { subtle?: boolean }) {
   return (
-    <Box aria-hidden="true" position="absolute" right={0} bottom={0} w={{ base: '78%', md: '52%' }} maxW="680px" h="100%" pointerEvents="none" zIndex={-1}>
+    <Box aria-hidden="true" position="absolute" right={0} bottom={0} w={{ base: '78%', md: '52%' }} maxW="680px" h="100%" pointerEvents="none" zIndex={-1}
+      opacity={subtle ? 0.35 : 1}>
       <svg width="100%" height="100%" viewBox="0 0 600 260" preserveAspectRatio="xMaxYMax meet" fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round">
         {/* soft glow behind the main house */}
         <defs>

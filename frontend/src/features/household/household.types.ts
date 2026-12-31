@@ -1,3 +1,1 @@
-export type AttachmentTarget =
-  | { kind: 'expense'; id: number; viewOnly?: boolean }
-  | { kind: 'settlement'; id: number }
+export type AttachmentTarget = { kind: 'expense' | 'settlement'; id: number; viewOnly?: boolean }
