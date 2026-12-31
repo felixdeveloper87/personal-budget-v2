@@ -211,7 +211,7 @@ export default function HouseholdPage() {
 
         <HouseholdOverview
           household={household}
-          onOpenAttachments={(id) => openAttachments({ kind: 'expense', id })}
+          onOpenAttachments={(id) => openAttachments({ kind: 'expense', id, viewOnly: true })}
           onViewExpenses={recentExpensesModal.onOpen}
         />
 
@@ -296,6 +296,7 @@ export default function HouseholdPage() {
         onClose={attachmentsModal.onClose}
         householdId={household.id}
         title={attachmentTitle}
+        viewOnly={attachmentTarget?.kind === 'expense' && attachmentTarget.viewOnly}
         attachments={selectedAttachments}
         canAttach={canAttach}
         onUpload={uploadTargetAttachments}

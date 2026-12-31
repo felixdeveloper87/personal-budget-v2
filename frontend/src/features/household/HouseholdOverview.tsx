@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
-import { getHouseholdAttachmentBlob } from '../../api'
-import { Box, Button, Flex, Image, Text, VStack } from '@chakra-ui/react'
+import { Paperclip } from '@phosphor-icons/react'
+import { Box, Button, Flex, IconButton, Text, VStack } from '@chakra-ui/react'
 import { useI18n } from '../../i18n'
 import type { HouseholdDashboard, HouseholdExpense } from '../../types'
 import { getHouseholdCategoryConfig } from './expenses/expenseConfig'
@@ -49,13 +48,7 @@ export function HouseholdOverview({
           divider={<Box h="1px" bg="var(--pb-hair)" />}
         >
           {recentExpenses.map((expense) => (
-            <Box key={expense.id}>
-              <RecentExpenseRow expense={expense} />
-              {expense.attachments.length > 0 && (
-                <ExpenseProof householdId={household.id} expense={expense}
-                  onOpen={() => onOpenAttachments(expense.id)} />
-              )}
-            </Box>
+            <RecentExpenseRow key={expense.id} expense={expense} onOpen={() => onOpenAttachments(expense.id)} />
           ))}
         </VStack>
       ) : (
@@ -69,7 +62,7 @@ export function HouseholdOverview({
 }
 
 /** One line: category icon, description, payer initials, date, total. */
-function RecentExpenseRow({ expense }: { expense: HouseholdExpense }) {
+function RecentExpenseRow({ expense, onOpen }: { expense: HouseholdExpense; onOpen: () => void }) {
   const { formatCurrency, formatDate, t } = useI18n()
   const category = getHouseholdCategoryConfig(expense.category)
   const categoryLabel = t(`household.category.${expense.category}`, undefined, expense.category)
@@ -86,6 +79,14 @@ function RecentExpenseRow({ expense }: { expense: HouseholdExpense }) {
       <Text flex={1} minW={0} fontSize="sm" fontWeight={600} color="var(--pb-ink)" noOfLines={1}>
         {expense.description || categoryLabel}
       </Text>
+      {expense.attachments.some(item => item.status === 'AVAILABLE') && (
+        <IconButton
+          aria-label={t('household.expenses.proofAria', { description: expense.description || categoryLabel })}
+          icon={<Paperclip size={19} weight="bold" />}
+          variant="ghost" color="var(--nu-brand)" borderRadius="full"
+          onClick={onOpen}
+        />
+      )}
       <PayerInitials name={expense.payerName} />
       <Text flexShrink={0} fontSize="xs" color="var(--pb-ink-faint)">
         {formatDate(expense.expenseDate, { day: 'numeric', month: 'short' })}
@@ -95,45 +96,5 @@ function RecentExpenseRow({ expense }: { expense: HouseholdExpense }) {
         {formatCurrency(expense.amount)}
       </Text>
     </Flex>
-  )
-}
-
-function ExpenseProof({ householdId, expense, onOpen }: {
-  householdId: number
-  expense: HouseholdExpense
-  onOpen: () => void
-}) {
-  const { t } = useI18n()
-  const available = expense.attachments.filter(item => item.status === 'AVAILABLE')
-  const id = available[0]?.id
-  const [preview, setPreview] = useState<string>()
-
-  useEffect(() => {
-    setPreview(undefined)
-    if (!id) return
-    let active = true
-    let url: string | undefined
-    void getHouseholdAttachmentBlob(householdId, id).then(blob => {
-      if (!active) return
-      url = URL.createObjectURL(blob)
-      setPreview(url)
-    }).catch(() => {
-      // The gallery remains accessible even if the thumbnail fails to load.
-    })
-    return () => {
-      active = false
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [householdId, id])
-
-  return (
-    <Button ml={3} mb={3} h="auto" minH="44px" px={2} py={1} gap={2} fontSize="xs"
-      color="var(--nu-brand)" bg="var(--nu-brand-tint)" borderRadius="12px"
-      aria-label={t('household.expenses.proofAria', { description: expense.description })}
-      onClick={onOpen}>
-      {preview && <Image src={preview} alt="" boxSize="52px" objectFit="cover" borderRadius="8px" />}
-      {id ? t('household.expenses.proof', { count: available.length })
-        : t('household.expenses.expiredProof')}
-    </Button>
   )
 }

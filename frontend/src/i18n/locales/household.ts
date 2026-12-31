@@ -251,7 +251,6 @@ export const householdTranslations: TranslationBundle = {
     'household.expenses.shares.other': '{{date}} · split between {{count}} people',
     'household.expenses.proofAria': 'Proof images for {{description}}',
     'household.expenses.proof': 'Proof {{count}}',
-    'household.expenses.expiredProof': 'Proof expired',
     'household.expenses.editAria': 'Edit {{description}}',
 
     'household.settlements.eyebrow': 'Between housemates',
@@ -722,7 +721,6 @@ export const householdTranslations: TranslationBundle = {
     'household.expenses.shares.other': '{{date}} · dividido entre {{count}} pessoas',
     'household.expenses.proofAria': 'Imagens de comprovante de {{description}}',
     'household.expenses.proof': 'Comprovante {{count}}',
-    'household.expenses.expiredProof': 'Comprovante expirado',
     'household.expenses.editAria': 'Editar {{description}}',
 
     'household.settlements.eyebrow': 'Entre moradores',

@@ -469,6 +469,7 @@ function AttachmentLightbox({
             onPointerUp={finishPointerGesture}
             onPointerCancel={(event) => finishPointerGesture(event, true)}
           >
+            {!selectedImage && <Spinner />}
             {selectedImage && (
               <Image
                 src={selectedImage.url}
@@ -617,6 +618,7 @@ export function AttachmentGalleryModal({
   householdId,
   title,
   attachments,
+  viewOnly = false,
   canAttach,
   onUpload,
   onChanged,
@@ -626,6 +628,7 @@ export function AttachmentGalleryModal({
   householdId: number
   title: string
   attachments: HouseholdAttachment[]
+  viewOnly?: boolean
   canAttach: boolean
   onUpload: (files: File[]) => Promise<HouseholdPageState>
   onChanged: (page: HouseholdPageState) => void
@@ -656,6 +659,7 @@ export function AttachmentGalleryModal({
   useEffect(() => {
     if (!isOpen) {
       setFiles([])
+      setImageUrls(current => Object.keys(current).length ? {} : current)
       setSelectedImageId(null)
       return
     }
@@ -669,11 +673,11 @@ export function AttachmentGalleryModal({
         .map(async (attachment) => {
           try {
             const blob = await getHouseholdAttachmentBlob(householdId, attachment.id)
+            if (cancelled) return
             const url = URL.createObjectURL(blob)
             createdUrls.push(url)
-            if (!cancelled) {
-              setImageUrls((current) => ({ ...current, [attachment.id]: url }))
-            }
+            setImageUrls((current) => ({ ...current, [attachment.id]: url }))
+            if (viewOnly) setSelectedImageId(current => current ?? attachment.id)
           } catch {
             if (!cancelled) {
               setImageUrls((current) => ({ ...current, [attachment.id]: null }))
@@ -686,7 +690,7 @@ export function AttachmentGalleryModal({
       cancelled = true
       createdUrls.forEach((url) => URL.revokeObjectURL(url))
     }
-  }, [attachmentKey, attachments, householdId, isOpen])
+  }, [attachmentKey, attachments, householdId, isOpen, viewOnly])
 
   useEffect(() => {
     if (
@@ -700,6 +704,9 @@ export function AttachmentGalleryModal({
   const availableCount = attachments.filter(
     (attachment) => attachment.status === 'AVAILABLE',
   ).length
+
+  const directView = viewOnly && attachments.some(item =>
+    item.status === 'AVAILABLE' && imageUrls[item.id] !== null)
 
   const closeGallery = () => {
     setSelectedImageId(null)
@@ -744,7 +751,7 @@ export function AttachmentGalleryModal({
 
   return (
     <>
-      <Modal isOpen={isOpen} onClose={closeGallery} size="xl" scrollBehavior="inside">
+      <Modal isOpen={isOpen && !directView} onClose={closeGallery} size="xl" scrollBehavior="inside">
         <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(8px)" />
         <ModalContent
           className="nu-dashboard"
@@ -905,8 +912,8 @@ export function AttachmentGalleryModal({
       </Modal>
 
       <AttachmentLightbox
-        isOpen={selectedImageId !== null}
-        onClose={() => setSelectedImageId(null)}
+        isOpen={isOpen && (directView || selectedImageId !== null)}
+        onClose={directView ? closeGallery : () => setSelectedImageId(null)}
         images={viewableImages}
         selectedId={selectedImageId}
         onSelect={setSelectedImageId}
