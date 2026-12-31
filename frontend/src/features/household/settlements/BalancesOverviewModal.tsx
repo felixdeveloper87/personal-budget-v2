@@ -7,6 +7,7 @@ import type { HouseholdDashboard, HouseholdDebt, HouseholdPageState } from '../.
 import { Check } from '../../../components/ui/icons'
 import { PremiumModal } from '../../../components/ui'
 import NuModalHeader from '../../../components/ui/NuModalHeader'
+import { DebtEquation } from '../PersonalBalances'
 import { today } from '../householdDates'
 
 const BRAND = 'var(--accent)'
@@ -92,7 +93,7 @@ export function BalancesOverviewModal({
                 >
                   <Flex align="center" gap={3}>
                     <Box minW={0} flex={1}>
-                      <Text fontWeight={700} fontSize="md" color="var(--pb-ink)" noOfLines={1}>
+                      <Text fontWeight={700} fontSize="md" color="var(--pb-ink)" overflowWrap="anywhere">
                         {youPay
                           ? t('household.balances.youOweName', { name: debt.toMemberName })
                           : youReceive
@@ -112,6 +113,7 @@ export function BalancesOverviewModal({
                       {formatCurrency(debt.amount)}
                     </Text>
                   </Flex>
+                  <DebtEquation debt={debt} currentMemberId={household.currentMemberId} />
                   {youPay && (
                     <Box mt={3}>
                       <HoldToPayButton householdId={household.id} debt={debt} onChanged={onChanged} />

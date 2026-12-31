@@ -1,4 +1,6 @@
-import { Box, Button, Flex, Text, VStack } from '@chakra-ui/react'
+import { useEffect, useState } from 'react'
+import { getHouseholdAttachmentBlob } from '../../api'
+import { Box, Button, Flex, Image, Text, VStack } from '@chakra-ui/react'
 import { useI18n } from '../../i18n'
 import type { HouseholdDashboard, HouseholdExpense } from '../../types'
 import { getHouseholdCategoryConfig } from './expenses/expenseConfig'
@@ -7,8 +9,10 @@ import { PayerInitials } from './expenses/PayerInitials'
 export function HouseholdOverview({
   household,
   onViewExpenses,
+  onOpenAttachments,
 }: {
   household: HouseholdDashboard
+  onOpenAttachments: (id: number) => void
   onViewExpenses: () => void
 }) {
   const { t } = useI18n()
@@ -45,7 +49,13 @@ export function HouseholdOverview({
           divider={<Box h="1px" bg="var(--pb-hair)" />}
         >
           {recentExpenses.map((expense) => (
-            <RecentExpenseRow key={expense.id} expense={expense} />
+            <Box key={expense.id}>
+              <RecentExpenseRow expense={expense} />
+              {expense.attachments.length > 0 && (
+                <ExpenseProof householdId={household.id} expense={expense}
+                  onOpen={() => onOpenAttachments(expense.id)} />
+              )}
+            </Box>
           ))}
         </VStack>
       ) : (
@@ -85,5 +95,45 @@ function RecentExpenseRow({ expense }: { expense: HouseholdExpense }) {
         {formatCurrency(expense.amount)}
       </Text>
     </Flex>
+  )
+}
+
+function ExpenseProof({ householdId, expense, onOpen }: {
+  householdId: number
+  expense: HouseholdExpense
+  onOpen: () => void
+}) {
+  const { t } = useI18n()
+  const available = expense.attachments.filter(item => item.status === 'AVAILABLE')
+  const id = available[0]?.id
+  const [preview, setPreview] = useState<string>()
+
+  useEffect(() => {
+    setPreview(undefined)
+    if (!id) return
+    let active = true
+    let url: string | undefined
+    void getHouseholdAttachmentBlob(householdId, id).then(blob => {
+      if (!active) return
+      url = URL.createObjectURL(blob)
+      setPreview(url)
+    }).catch(() => {
+      // The gallery remains accessible even if the thumbnail fails to load.
+    })
+    return () => {
+      active = false
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [householdId, id])
+
+  return (
+    <Button ml={3} mb={3} h="auto" minH="44px" px={2} py={1} gap={2} fontSize="xs"
+      color="var(--nu-brand)" bg="var(--nu-brand-tint)" borderRadius="12px"
+      aria-label={t('household.expenses.proofAria', { description: expense.description })}
+      onClick={onOpen}>
+      {preview && <Image src={preview} alt="" boxSize="52px" objectFit="cover" borderRadius="8px" />}
+      {id ? t('household.expenses.proof', { count: available.length })
+        : t('household.expenses.expiredProof')}
+    </Button>
   )
 }

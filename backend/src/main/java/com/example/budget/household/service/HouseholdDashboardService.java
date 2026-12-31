@@ -119,7 +119,8 @@ public class HouseholdDashboardService {
                 members, ledger.expenses(), activeExpenses, activeShares, balances, currentMonth);
         List<HouseholdPageDTO.MemberInvitation> memberInvitationDTOs =
                 memberInvitationDTOs(household);
-        List<HouseholdPageDTO.Debt> debtDTOs = debtDTOs(debts, memberById);
+        List<HouseholdPageDTO.Debt> debtDTOs = debtDTOs(debts, memberById,
+                new HouseholdDebtBreakdown(activeShares, ledger.settlements()));
         List<HouseholdPageDTO.Expense> expenseDTOs = expenseDTOs(ledger, current, owner);
         List<HouseholdPageDTO.Settlement> settlementDTOs = settlementDTOs(ledger, current, owner);
         HouseholdPageDTO.CleaningRotation cleaningRotation =
@@ -220,7 +221,8 @@ public class HouseholdDashboardService {
     }
 
     private List<HouseholdPageDTO.Debt> debtDTOs(
-            List<DebtPosition> debts, Map<Long, HouseholdMember> memberById) {
+            List<DebtPosition> debts, Map<Long, HouseholdMember> memberById,
+            HouseholdDebtBreakdown breakdown) {
         return debts.stream()
                 .filter(debt -> memberById.containsKey(debt.fromId())
                         && memberById.containsKey(debt.toId()))
@@ -229,7 +231,8 @@ public class HouseholdDashboardService {
                         memberById.get(debt.fromId()).getDisplayName(),
                         debt.toId(),
                         memberById.get(debt.toId()).getDisplayName(),
-                        amount(debt.amount())))
+                        amount(debt.amount()),
+                        breakdown.linesFor(debt)))
                 .toList();
     }
 

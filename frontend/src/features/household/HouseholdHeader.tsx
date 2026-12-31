@@ -38,9 +38,10 @@ export default function HouseholdHeader({ household, onAddExpense, onManage, onM
     : (change > 0 ? '+' : change < 0 ? '−' : '')
       + (magnitude > 0 && magnitude < 0.1 ? '<' + formatNumber(0.1) : formatNumber(magnitude, { maximumFractionDigits: 1 })) + '%'
   const money = (value: number) => formatNumber(value, { style: 'currency', currency: household.currency || 'GBP' })
-  const net = household.currentUserBalance
-  const hasOutstanding = household.debts.some((debt) => debt.fromMemberId === household.currentMemberId || debt.toMemberId === household.currentMemberId)
-  const positionLabel = net > 0 ? t('household.header.position.owed') : net < 0 ? t('household.header.position.youOwe') : t(hasOutstanding ? 'household.header.balanced' : 'household.header.position.settled')
+  const outgoing = household.debts.reduce((sum, debt) =>
+    sum + (debt.fromMemberId === household.currentMemberId ? Math.round(debt.amount * 100) : 0), 0) / 100
+  const incoming = household.debts.reduce((sum, debt) =>
+    sum + (debt.toMemberId === household.currentMemberId ? Math.round(debt.amount * 100) : 0), 0) / 100
   const memberLabel = t(household.members.length === 1 ? 'household.header.activeMembers.one' : 'household.header.activeMembers.other', { count: formatNumber(household.members.length) })
   const comparisonLabel = change === null
     ? t('household.header.noPreviousSpending')
@@ -50,7 +51,6 @@ export default function HouseholdHeader({ household, onAddExpense, onManage, onM
   const good = '#9ff0c8'
   const bad = '#ffc2b8'
   const soft = 'rgba(255,255,255,0.8)'
-  const positionColor = net < 0 ? bad : net > 0 ? good : soft
   const glass = {
     bg: 'rgba(255,255,255,0.14)',
     border: '1px solid rgba(255,255,255,0.22)',
@@ -112,12 +112,21 @@ export default function HouseholdHeader({ household, onAddExpense, onManage, onM
       )}
     >
 
-        {/* One headline figure: your position. Month spending is the supporting line. */}
         <Box mt={{ base: 4, md: 5 }} maxW={{ md: '720px' }}>
-          <Text fontSize="sm" fontWeight={600} color={positionColor}>{positionLabel}</Text>
-          <Box mt={0.5} role="img" aria-label={money(Math.abs(net))}>
-            <SplitMoney value={Math.abs(net)} currency={household.currency || 'GBP'} />
-          </Box>
+          <Flex gap={5} wrap="wrap">
+            {[
+              { value: outgoing, label: t('household.header.position.youOwe'), color: bad },
+              { value: incoming, label: t('household.header.position.owed'), color: good },
+            ].filter(item => item.value > 0).map(item => (
+              <Box key={item.label}>
+                <Text fontSize="sm" fontWeight={600} color={item.color}>{item.label}</Text>
+                <Box mt={0.5} role="img" aria-label={money(item.value)}>
+                  <SplitMoney value={item.value} currency={household.currency || 'GBP'} />
+                </Box>
+              </Box>
+            ))}
+            {!incoming && !outgoing && <Text fontWeight={700}>{t('household.header.position.settled')}</Text>}
+          </Flex>
           <Flex mt={1.5} align="center" gap={1.5} wrap="wrap" fontSize="xs" color={soft} aria-live="polite" aria-atomic="true">
             <Text>{t('household.header.monthSpending')}</Text>
             <Text fontWeight={700} color="white" sx={{ fontVariantNumeric: 'tabular-nums' }}>{money(spending)}</Text>

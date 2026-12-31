@@ -57,12 +57,15 @@ public record HouseholdPageDTO(
             LocalDateTime createdAt
     ) {}
 
+    public record DebtLine(String kind, String description, BigDecimal amount) {}
+
     public record Debt(
             Long fromMemberId,
             String fromMemberName,
             Long toMemberId,
             String toMemberName,
-            BigDecimal amount
+            BigDecimal amount,
+            List<DebtLine> breakdown
     ) {}
 
     public record Expense(

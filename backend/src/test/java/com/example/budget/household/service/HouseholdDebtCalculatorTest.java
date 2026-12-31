@@ -78,6 +78,34 @@ class HouseholdDebtCalculatorTest {
         assertThat(HouseholdDebtCalculator.debtAmount(debts, 1L, 3L)).isEqualByComparingTo("0.00");
     }
 
+    @Test
+    void breakdownOffsetsOnlyThePairsSharesAndConfirmedPayments() {
+        var light = share(ana, bruno, "30.01");
+        light.getExpense().setDescription("Electricity");
+        var internet = share(bruno, ana, "10.00");
+        internet.getExpense().setDescription("Internet");
+        var shares = List.of(light, internet, share(ana, carla, "7.00"));
+        var payments = List.of(settlement(bruno, ana, "5.00", HouseholdSettlementStatus.CONFIRMED));
+        var debt = HouseholdDebtCalculator.calculateDebts(shares, payments).get(0);
+        var lines = new HouseholdDebtBreakdown(shares, payments).linesFor(debt);
+
+        assertThat(lines).extracting(line -> line.description()).containsExactly("Electricity", "Internet", null);
+        assertThat(lines).extracting(line -> line.amount()).containsExactly(
+                new BigDecimal("30.01"), new BigDecimal("-10.00"), new BigDecimal("-5.00"));
+        assertThat(debt.amount()).isEqualByComparingTo("15.01");
+    }
+
+    @Test
+    void breakdownCarriesOlderSharesWithoutLosingPennies() {
+        var shares = java.util.Collections.nCopies(12, share(bruno, ana, "0.03"));
+        var debt = HouseholdDebtCalculator.calculateDebts(shares, List.of()).get(0);
+        var lines = new HouseholdDebtBreakdown(shares, List.of()).linesFor(debt);
+
+        assertThat(lines).hasSize(11);
+        assertThat(lines.get(10).kind()).isEqualTo("PREVIOUS");
+        assertThat(lines.get(10).amount()).isEqualByComparingTo("0.06");
+    }
+
     private HouseholdExpenseShare share(HouseholdMember payer, HouseholdMember participant, String amount) {
         HouseholdExpense expense = new HouseholdExpense();
         expense.setPayer(payer);

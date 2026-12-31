@@ -516,6 +516,11 @@ export interface HouseholdDebt {
   toMemberId: number
   toMemberName: string
   amount: number
+  breakdown?: {
+    kind: 'SHARE' | 'PAYMENT' | 'PREVIOUS'
+    description: string | null
+    amount: number
+  }[]
 }
 
 export interface HouseholdExpenseShare {
