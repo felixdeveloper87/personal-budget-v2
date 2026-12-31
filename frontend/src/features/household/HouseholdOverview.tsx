@@ -1,5 +1,5 @@
-import { Paperclip } from '@phosphor-icons/react'
-import { Box, Button, Flex, IconButton, Text, VStack } from '@chakra-ui/react'
+import { Box, Button, Flex, Icon, IconButton, Text, VStack } from '@chakra-ui/react'
+import { ReceiptText } from '../../components/ui/icons'
 import { useI18n } from '../../i18n'
 import type { HouseholdDashboard, HouseholdExpense } from '../../types'
 import { getHouseholdCategoryConfig } from './expenses/expenseConfig'
@@ -82,8 +82,9 @@ function RecentExpenseRow({ expense, onOpen }: { expense: HouseholdExpense; onOp
       {expense.attachments.some(item => item.status === 'AVAILABLE') && (
         <IconButton
           aria-label={t('household.expenses.proofAria', { description: expense.description || categoryLabel })}
-          icon={<Paperclip size={19} weight="bold" />}
-          variant="ghost" color="var(--nu-brand)" borderRadius="full"
+          icon={<Icon as={ReceiptText} boxSize={4} weight="fill" />}
+          size="xs" w="28px" minW="28px" h="28px" borderRadius="full" variant="ghost"
+          color="var(--accent)" _hover={{ bg: 'var(--accent-tint)', color: 'var(--accent)' }}
           onClick={onOpen}
         />
       )}
